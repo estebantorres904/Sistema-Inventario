@@ -35,6 +35,15 @@ def actualizar_stock(conexion, identificador, nuevo_stock):
     return cursor.rowcount > 0
 
 
+def actualizar_producto(conexion, identificador, nombre, precio, stock):
+    cursor = conexion.execute(
+        "UPDATE productos SET nombre = ?, precio = ?, stock = ? WHERE id = ?",
+        (nombre, precio, stock, identificador),
+    )
+    conexion.commit()
+    return cursor.rowcount > 0
+
+
 def eliminar_producto(conexion, identificador):
     cursor = conexion.execute("DELETE FROM productos WHERE id = ?", (identificador,))
     conexion.commit()

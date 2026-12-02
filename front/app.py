@@ -12,7 +12,7 @@ from app.funciones import (
     mostrar_graficas,
 )
 from app.productos import (
-    actualizar_stock,
+    actualizar_producto,
     eliminar_producto,
     guardar_productos,
     leer_productos,
@@ -148,21 +148,43 @@ def iniciar_interfaz():
         recargar_productos()
         messagebox.showinfo("Datos de prueba", f"Se agregaron {cantidad} productos con semilla 42.")
 
-    def actualizar_producto():
+    def cargar_producto_seleccionado():
+        seleccion = tabla.selection()
+        if not seleccion:
+            messagebox.showwarning("Editar", "Seleccione un producto de la tabla.")
+            return
+        identificador = int(seleccion[0])
+        posicion = datos["ids"].index(identificador)
+        nombre_var.set(datos["nombres"][posicion])
+        precio_var.set(str(datos["precios"][posicion]))
+        stock_var.set(str(datos["stocks"][posicion]))
+
+    def actualizar_producto_seleccionado():
         seleccion = tabla.selection()
         if not seleccion:
             messagebox.showwarning("Actualizar", "Seleccione un producto de la tabla.")
             return
+        nombre = nombre_var.get().strip()
+        if nombre == "":
+            messagebox.showerror("Dato faltante", "Escriba el nombre del producto.")
+            return
         try:
-            nuevo_stock = int(stock_var.get())
-            if nuevo_stock < 0:
+            precio = float(precio_var.get())
+            stock = int(stock_var.get())
+            if not math.isfinite(precio) or precio < 0 or stock < 0:
                 raise ValueError
         except ValueError:
-            messagebox.showerror("Stock incorrecto", "Escriba un número entero no negativo en Stock.")
+            messagebox.showerror("Datos incorrectos", "Revise el precio y las unidades de stock.")
             return
-        actualizar_stock(conexion, int(seleccion[0]), nuevo_stock)
+        actualizado = actualizar_producto(conexion, int(seleccion[0]), nombre, precio, stock)
+        if not actualizado:
+            messagebox.showerror("Actualizar", "No se encontró el producto seleccionado.")
+            return
         recargar_productos()
-        messagebox.showinfo("Actualizar", "Se actualizó el stock.")
+        nombre_var.set("")
+        precio_var.set("")
+        stock_var.set("")
+        messagebox.showinfo("Actualizar", "Se actualizaron los datos del producto.")
 
     def borrar_producto():
         seleccion = tabla.selection()
@@ -182,7 +204,8 @@ def iniciar_interfaz():
         ("Stock crítico", mostrar_criticos),
         ("Valor total", mostrar_valor),
         ("Generar datos", generar_datos),
-        ("Actualizar stock", actualizar_producto),
+        ("Cargar selección", cargar_producto_seleccionado),
+        ("Actualizar producto", actualizar_producto_seleccionado),
         ("Eliminar", borrar_producto),
         ("Gráficas", lambda: mostrar_graficas(
             datos["nombres"], datos["precios"], datos["stocks"], len(datos["nombres"])
