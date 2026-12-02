@@ -25,6 +25,12 @@ def buscar_producto(indice, nombre):
     return indice.get(normalizar_nombre(nombre), [])
 
 
+def buscar_codigo(codigos, codigo):
+    clave = codigo.strip().casefold()
+    return [posicion for posicion in range(len(codigos))
+            if codigos[posicion].strip().casefold() == clave and clave != ""]
+
+
 def buscar_stock_critico(stocks, total_productos):
     posiciones_criticas = []
     for posicion in range(total_productos):
@@ -60,36 +66,42 @@ def buscar_top_caros(nombres, precios, total_productos, cantidad):
 
 # crea una cantidad de datos de prueba usando siempre la misma semilla
 def generar_productos(productos_a_generar, productos_registrados, semilla=42):
-    nombres_base = [
-        "Arroz", "Frijol", "Azucar", "Aceite", "Panela", "Cafe", "Leche",
-        "Huevos", "Queso", "Pan", "Gaseosa", "Agua", "Cerveza", "Papas",
-        "Jabon", "Detergente", "Shampoo", "Tomate", "Pollo", "Carne",
-    ]
-    precios_base = [
-        4800, 7200, 4500, 11500, 3500, 9800, 4300, 17500, 9500, 6200,
-        6500, 1800, 3300, 2500, 2500, 12500, 11900, 4200, 13500, 12800,
+    repuestos_base = [
+        ("Filtro de aceite", 28000, "Toyota, Renault, Mazda"),
+        ("Filtro de aire", 35000, "Chevrolet, Kia, Hyundai"),
+        ("Pastillas de freno", 95000, "Mazda, Toyota, Nissan"),
+        ("Bujia", 22000, "Renault, Chevrolet, Kia"),
+        ("Aceite 10W-40 (litro)", 32000, "Multimarca"),
+        ("Refrigerante (litro)", 18000, "Multimarca"),
+        ("Correa de accesorios", 78000, "Chevrolet, Renault"),
+        ("Bateria 12V", 380000, "Multimarca"),
+        ("Bombillo H4", 16000, "Multimarca"),
+        ("Rodamiento de rueda", 115000, "Toyota, Kia, Hyundai"),
+        ("Amortiguador delantero", 245000, "Renault, Chevrolet"),
+        ("Liquido de frenos", 26000, "Multimarca"),
+        ("Kit de embrague", 520000, "Chevrolet, Renault"),
+        ("Terminal de direccion", 68000, "Toyota, Mazda"),
+        ("Empaque de culata", 185000, "Chevrolet, Kia"),
     ]
     generador = random.Random(semilla)
-    nombres_nuevos = []
-    precios_nuevos = []
-    stocks_nuevos = []
-
+    nombres, precios, stocks, codigos, compatibilidades = [], [], [], [], []
     for numero in range(1, productos_a_generar + 1):
-        posicion = generador.randint(0, len(nombres_base) - 1)
-        nombre = nombres_base[posicion] + " " + str(productos_registrados + numero)
-        precio = int(round(precios_base[posicion] * generador.uniform(0.8, 1.2), -2))
+        nombre_base, precio_base, compatibilidad = generador.choice(repuestos_base)
+        nombre = f"{nombre_base} {productos_registrados + numero}"
+        precio = int(round(precio_base * generador.uniform(0.85, 1.15), -2))
         probabilidad = generador.random()
         if probabilidad < 0.10:
             stock = generador.randint(0, 4)
         elif probabilidad < 0.80:
-            stock = generador.randint(5, 60)
+            stock = generador.randint(5, 25)
         else:
-            stock = generador.randint(61, 150)
-        nombres_nuevos.append(nombre)
-        precios_nuevos.append(precio)
-        stocks_nuevos.append(stock)
-
-    return nombres_nuevos, precios_nuevos, stocks_nuevos
+            stock = generador.randint(26, 60)
+        nombres.append(nombre)
+        precios.append(precio)
+        stocks.append(stock)
+        codigos.append(f"REP-{productos_registrados + numero:04d}")
+        compatibilidades.append(compatibilidad)
+    return nombres, precios, stocks, codigos, compatibilidades
 
 
 def mostrar_graficas(nombres, precios, stocks, total_productos):
@@ -114,14 +126,14 @@ def mostrar_graficas(nombres, precios, stocks, total_productos):
         labels=["Stock normal", "Stock critico (< 5)"],
         autopct="%1.1f%%", colors=["mediumseagreen", "tomato"],
     )
-    plt.title("Productos en stock critico")
+    plt.title("Repuestos con stock bajo")
     plt.subplot(1, 3, 2)
     plt.barh(nombres_top[::-1], precios_top[::-1], color="steelblue")
-    plt.title("Productos mas costosos por tipo")
+    plt.title("Repuestos mas costosos por tipo")
     plt.xlabel("Precio ($)")
     plt.subplot(1, 3, 3)
     plt.hist(stocks, bins=20, color="slateblue", edgecolor="black")
-    plt.title("Cantidad de productos segun su stock")
+    plt.title("Unidades en stock por repuesto")
     plt.xlabel("Unidades en stock")
     plt.ylabel("Numero de productos")
     plt.tight_layout()

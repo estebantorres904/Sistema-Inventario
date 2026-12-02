@@ -5,7 +5,7 @@ from app.productos import guardar_productos, leer_productos
 
 def main():
     try:
-        cantidad = int(input("¿Cuántos productos de prueba desea generar? "))
+        cantidad = int(input("¿Cuántos repuestos de prueba desea generar? "))
         if cantidad < 1:
             print("La cantidad debe ser mayor que cero.")
             return
@@ -15,11 +15,11 @@ def main():
 
     conexion = conectar_base_datos()
     ids, nombres, precios, stocks = leer_productos(conexion)
-    nuevos = generar_productos(cantidad, len(nombres))
-    guardar_productos(conexion, nuevos[0], nuevos[1], nuevos[2])
+    nuevos = generar_productos(cantidad, max(ids, default=0))
+    guardar_productos(conexion, nuevos[0], nuevos[1], nuevos[2], nuevos[3], nuevos[4])
     conexion.close()
-    print("Productos generados:", cantidad)
-    print("Total de productos guardados:", len(nombres) + cantidad)
+    print("Repuestos generados:", cantidad)
+    print("Total de repuestos guardados:", len(nombres) + cantidad)
     print("Semilla usada: 42")
 
 

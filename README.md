@@ -1,49 +1,46 @@
-# Sistema de inventario
+# Sistema de inventario para taller mecánico
 
-El programa permite registrar productos, consultar existencias, actualizar o eliminar productos, buscar por nombre, calcular el valor del inventario y ver gráficas.
+Aplicación de escritorio para organizar repuestos, servicios y órdenes de reparación de un taller.
+
+## Funciones
+
+- Registrar y editar repuestos con código, precio, existencias y vehículos compatibles.
+- Buscar por nombre o código de repuesto.
+- Consultar existencias bajas, valor total y gráficas.
+- Mantener un catálogo de servicios y mano de obra con sus precios.
+- Crear órdenes con cliente, teléfono, vehículo, placa, diagnóstico, repuestos y servicios.
+- Consultar el detalle y el valor de las órdenes.
+- Cerrar una orden: se valida el stock disponible y se descuentan sus repuestos del inventario.
+- Generar repuestos de prueba de mecánica automotriz.
+
+La base SQLite se crea automáticamente. Si ya existía una tabla de productos, se agregan las nuevas columnas conservando sus registros.
 
 ## Carpetas
 
-- `front/`: ventana del programa y controles para escribir y ver productos.
-- `app/`: funciones para guardar y consultar productos, cálculos, búsqueda y datos de prueba.
-- `scripts/`: generar productos de prueba desde la terminal.
-- `inventario.db`: base SQLite local. Se crea automáticamente y no se sube a Git.
-
-El recorrido es: ventana (`front`) → funciones (`app`) → SQLite (`app/productos.py` y `app/database.py`). La opción de gráficas usa Matplotlib. SQLite viene con Python, por eso no hace falta instalar un servidor ni configurar contraseñas.
+- front/: ventana de escritorio y formularios.
+- app/: base SQLite, inventario, órdenes y reportes.
+- scripts/: generador de repuestos de prueba.
+- inventario.db: base local; se excluye de Git.
 
 ## Ejecutar
 
-En una terminal abierta en esta carpeta:
+En una terminal abierta en esta carpeta, ejecuta py -m pip install -r requirements.txt y luego py main.py.
 
-```powershell
-py -m pip install -r requirements.txt
-py main.py
-```
+Para generar datos desde la terminal, ejecuta py -m scripts.generar_datos_sinteticos.
 
-También puedes generar un lote de prueba desde la terminal:
+Los datos de prueba incluyen filtros, pastillas, bujías, aceites y otros repuestos. Se usa la semilla 42.
 
-```powershell
-py -m scripts.generar_datos_sinteticos
-```
+## Recorrido sugerido
 
-O usa el botón **Generar datos** en la ventana. El generador usa la semilla 42. Si se parte de una base vacía, genera el mismo lote. Alrededor de 10% de los productos quedan con stock de 0 a 4; 70% con 5 a 60; y 20% con 61 a 150.
+1. Abre Servicios y agrega mano de obra, como cambio de aceite o revisión de frenos.
+2. Registra repuestos con su código y compatibilidad.
+3. Pulsa Nueva orden, completa los datos del cliente y vehículo, agrega repuestos y selecciona servicios.
+4. En Ver órdenes, consulta el detalle y cierra la orden. El cierre descuenta los repuestos.
+5. Explica el flujo de la interfaz (front) a las funciones (app) y SQLite.
 
-## Estructuras que usa el programa
+## Estructuras de datos
 
-- Tres listas paralelas: nombres, precios y unidades. La posición de un producto es igual en las tres listas.
-- Un diccionario que guarda las posiciones por nombre. La búsqueda exacta es O(1) en promedio.
-- Los reportes recorren las listas para encontrar stock crítico y calcular el valor total; ese recorrido es O(n).
-- La base de datos SQLite conserva productos después de cerrar la ventana.
-
-## Git
-
-El repositorio local se inicializa en esta carpeta. `.gitignore` excluye la base, archivos temporales y entornos virtuales. Para guardar los cambios como un commit, revisa primero `git status`; luego puedes ejecutar:
-
-```powershell
-git add .
-git commit -m "Entrega final sistema de inventario"
-```
-
-## Sustentación
-
-Muestra la ventana, registra y busca un producto, cambia su stock, revisa el reporte y el valor total, y abre las gráficas. Después explica el flujo entre `front`, `app` y SQLite, y enseña las listas y el diccionario. Practiquen el recorrido todos los integrantes para poder responder preguntas de cualquier parte.
+- Listas paralelas para nombres, precios y existencias.
+- Diccionario para buscar nombres en tiempo promedio O(1).
+- Listas para filtrar productos con stock bajo y resumir órdenes.
+- SQLite para persistir repuestos, servicios, órdenes y sus detalles.

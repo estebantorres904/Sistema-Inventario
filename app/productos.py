@@ -1,14 +1,8 @@
-# Funciones sencillas para guardar y leer los productos de SQLite.
-
-
 def leer_productos(conexion):
     filas = conexion.execute(
         "SELECT id, nombre, precio, stock FROM productos ORDER BY id"
     ).fetchall()
-    ids = []
-    nombres = []
-    precios = []
-    stocks = []
+    ids, nombres, precios, stocks = [], [], [], []
     for identificador, nombre, precio, stock in filas:
         ids.append(identificador)
         nombres.append(nombre)
@@ -17,28 +11,34 @@ def leer_productos(conexion):
     return ids, nombres, precios, stocks
 
 
-def guardar_productos(conexion, nombres, precios, stocks):
-    datos = []
-    for posicion in range(len(nombres)):
-        datos.append((nombres[posicion], precios[posicion], stocks[posicion]))
+def leer_repuestos(conexion):
+    return conexion.execute(
+        "SELECT id, codigo, nombre, compatibilidad, precio, stock FROM productos ORDER BY id"
+    ).fetchall()
+
+
+def guardar_productos(conexion, nombres, precios, stocks, codigos=None, compatibilidades=None):
+    if codigos is None:
+        codigos = [""] * len(nombres)
+    if compatibilidades is None:
+        compatibilidades = [""] * len(nombres)
+    datos = [
+        (nombres[i], precios[i], stocks[i], codigos[i], compatibilidades[i])
+        for i in range(len(nombres))
+    ]
     conexion.executemany(
-        "INSERT INTO productos (nombre, precio, stock) VALUES (?, ?, ?)", datos
+        "INSERT INTO productos (nombre, precio, stock, codigo, compatibilidad) VALUES (?, ?, ?, ?, ?)",
+        datos,
     )
     conexion.commit()
 
 
-def actualizar_stock(conexion, identificador, nuevo_stock):
+def actualizar_producto(conexion, identificador, nombre, precio, stock, codigo="", compatibilidad=""):
     cursor = conexion.execute(
-        "UPDATE productos SET stock = ? WHERE id = ?", (nuevo_stock, identificador)
-    )
-    conexion.commit()
-    return cursor.rowcount > 0
-
-
-def actualizar_producto(conexion, identificador, nombre, precio, stock):
-    cursor = conexion.execute(
-        "UPDATE productos SET nombre = ?, precio = ?, stock = ? WHERE id = ?",
-        (nombre, precio, stock, identificador),
+        """UPDATE productos
+        SET nombre = ?, precio = ?, stock = ?, codigo = ?, compatibilidad = ?
+        WHERE id = ?""",
+        (nombre, precio, stock, codigo, compatibilidad, identificador),
     )
     conexion.commit()
     return cursor.rowcount > 0
