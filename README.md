@@ -6,7 +6,7 @@ El programa permite registrar productos, consultar existencias, actualizar o eli
 
 - `front/`: ventana del programa y controles para escribir y ver productos.
 - `app/`: funciones para guardar y consultar productos, cálculos, búsqueda y datos de prueba.
-- `scripts/`: crear la base de datos y generar productos de prueba desde la terminal.
+- `scripts/`: generar productos de prueba desde la terminal.
 - `inventario.db`: base SQLite local. Se crea automáticamente y no se sube a Git.
 
 El recorrido es: ventana (`front`) → funciones (`app`) → SQLite (`app/productos.py` y `app/database.py`). La opción de gráficas usa Matplotlib. SQLite viene con Python, por eso no hace falta instalar un servidor ni configurar contraseñas.
@@ -17,7 +17,6 @@ En una terminal abierta en esta carpeta:
 
 ```powershell
 py -m pip install -r requirements.txt
-py -m scripts.crear_tablas
 py main.py
 ```
 
