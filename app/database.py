@@ -23,10 +23,7 @@ def conectar_base_datos():
         conexion.execute("ALTER TABLE productos ADD COLUMN codigo TEXT NOT NULL DEFAULT ''")
     if "compatibilidad" not in columnas:
         conexion.execute("ALTER TABLE productos ADD COLUMN compatibilidad TEXT NOT NULL DEFAULT ''")
-    conexion.execute(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_productos_codigo "
-        "ON productos(codigo) WHERE codigo <> ''"
-    )
+
     conexion.executescript(
         """CREATE TABLE IF NOT EXISTS servicios (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,7 +50,18 @@ def conectar_base_datos():
             descripcion TEXT NOT NULL,
             cantidad INTEGER NOT NULL CHECK (cantidad > 0),
             precio_unitario REAL NOT NULL CHECK (precio_unitario >= 0)
-        );"""
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_productos_codigo
+            ON productos(codigo) WHERE codigo <> '';
+        CREATE INDEX IF NOT EXISTS idx_productos_codigo_busqueda ON productos(codigo COLLATE NOCASE);
+        CREATE INDEX IF NOT EXISTS idx_productos_nombre ON productos(nombre COLLATE NOCASE);
+        CREATE INDEX IF NOT EXISTS idx_productos_compatibilidad ON productos(compatibilidad COLLATE NOCASE);
+        CREATE INDEX IF NOT EXISTS idx_productos_stock ON productos(stock);
+        CREATE INDEX IF NOT EXISTS idx_detalle_orden_orden ON detalle_orden(orden_id);
+        CREATE INDEX IF NOT EXISTS idx_detalle_orden_producto ON detalle_orden(producto_id);
+        CREATE INDEX IF NOT EXISTS idx_ordenes_fecha ON ordenes(fecha, id);
+        CREATE INDEX IF NOT EXISTS idx_ordenes_placa ON ordenes(placa);
+        CREATE INDEX IF NOT EXISTS idx_ordenes_cliente ON ordenes(cliente);"""
     )
     conexion.commit()
     return conexion

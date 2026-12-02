@@ -1,6 +1,6 @@
 from app.database import conectar_base_datos
 from app.funciones import generar_productos
-from app.productos import guardar_productos, leer_productos
+from app.productos import guardar_productos
 
 
 def main():
@@ -14,12 +14,13 @@ def main():
         return
 
     conexion = conectar_base_datos()
-    ids, nombres, precios, stocks = leer_productos(conexion)
-    nuevos = generar_productos(cantidad, max(ids, default=0))
-    guardar_productos(conexion, nuevos[0], nuevos[1], nuevos[2], nuevos[3], nuevos[4])
+    ultimo_id = conexion.execute("SELECT COALESCE(MAX(id), 0) FROM productos").fetchone()[0]
+    nuevos = generar_productos(cantidad, ultimo_id)
+    guardar_productos(conexion, *nuevos)
+    total = conexion.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
     conexion.close()
     print("Repuestos generados:", cantidad)
-    print("Total de repuestos guardados:", len(nombres) + cantidad)
+    print("Total de repuestos guardados:", total)
     print("Semilla usada: 42")
 
 
