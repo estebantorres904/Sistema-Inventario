@@ -4,11 +4,14 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 from app.database import conectar_base_datos
-from app.funciones import generar_productos, mostrar_graficas
+from app.funciones import (
+    buscar_codigo, calcular_valor_total, crear_indice,
+    generar_productos, mostrar_graficas,
+)
 from app.productos import (
     TAMANO_PAGINA,
     actualizar_producto,
-    buscar_repuesto_por_codigo,
+    leer_repuestos,
     contar_productos,
     contar_stock_bajo,
     datos_graficas,
@@ -17,12 +20,12 @@ from app.productos import (
     leer_pagina_repuestos,
     leer_pagina_stock_bajo,
     obtener_repuesto,
-    resumen_inventario,
 )
 from app.taller import (
     cancelar_orden,
     cerrar_orden,
     contar_ordenes,
+    crear_cola_ordenes_abiertas,
     crear_orden,
     detalle_de_orden,
     guardar_servicio,
@@ -33,6 +36,7 @@ from app.taller import (
 
 def iniciar_interfaz():
     conexion = conectar_base_datos()
+    cola_ordenes = crear_cola_ordenes_abiertas(conexion)
     pagina_productos = 0
     busqueda_actual = ""
     ver_stock_bajo = False
@@ -85,6 +89,15 @@ def iniciar_interfaz():
 
     estado_var = tk.StringVar()
     ttk.Label(ventana, textvariable=estado_var, anchor="w").pack(fill="x", padx=14)
+    siguiente_orden_var = tk.StringVar()
+    ttk.Label(ventana, textvariable=siguiente_orden_var, anchor="w").pack(fill="x", padx=14)
+
+    def actualizar_siguiente_orden():
+        if cola_ordenes:
+            siguiente_orden_var.set(f"Siguiente orden por atender: #{cola_ordenes[0]}")
+        else:
+            siguiente_orden_var.set("Siguiente orden por atender: ninguna")
+
     marco_paginas = ttk.Frame(ventana)
     marco_paginas.pack(fill="x", padx=12)
     pagina_texto = tk.StringVar()
@@ -185,9 +198,13 @@ def iniciar_interfaz():
             messagebox.showinfo("Stock bajo", "No hay repuestos con menos de 5 unidades.")
 
     def mostrar_valor():
-        total, valor = resumen_inventario(conexion)
+        filas = datos_graficas(conexion)
+        precios = [fila[1] for fila in filas]
+        stocks = [fila[2] for fila in filas]
+        valor = calcular_valor_total(precios, stocks, len(filas))
         messagebox.showinfo(
-            "Inventario", f"Repuestos registrados: {total}\nValor total: ${valor:,.0f}"
+            "Inventario",
+            f"Repuestos registrados: {len(filas)}\nValor total: ${valor:,.0f}",
         )
 
     def generar_datos():
@@ -320,6 +337,7 @@ def iniciar_interfaz():
 
     def ventana_nueva_orden():
         servicios = leer_servicios(conexion)
+        indice_codigos = crear_indice(leer_repuestos(conexion))
         if not servicios:
             messagebox.showinfo("Servicios", "Agrega servicios y mano de obra primero.")
             ventana_servicios()
@@ -355,6 +373,7 @@ def iniciar_interfaz():
         ttk.Label(marco, text="Cantidad").grid(row=7, column=1, sticky="w")
         ttk.Entry(marco, textvariable=cantidad_repuesto, width=8).grid(row=7, column=1, padx=(65, 0), sticky="w")
         partes = []
+        historial_agregados = []
         tabla_partes = ttk.Treeview(
             marco, columns=("codigo", "nombre", "cantidad", "precio"),
             show="headings", height=5
@@ -367,8 +386,17 @@ def iniciar_interfaz():
             tabla_partes.column(columna, width=ancho)
         tabla_partes.grid(row=8, column=0, columnspan=3, sticky="nsew", pady=4)
 
+        def mostrar_partes():
+            for item in tabla_partes.get_children():
+                tabla_partes.delete(item)
+            for identificador, unidades, codigo, nombre, precio in partes:
+                tabla_partes.insert(
+                    "", "end", iid=str(identificador),
+                    values=(codigo, nombre, unidades, f"${precio:,.0f}"),
+                )
+
         def agregar_parte():
-            fila = buscar_repuesto_por_codigo(conexion, codigo_repuesto.get())
+            fila = buscar_codigo(indice_codigos, codigo_repuesto.get())
             if fila is None:
                 messagebox.showerror("Repuesto", "No se encontró ese código.")
                 return
@@ -379,19 +407,21 @@ def iniciar_interfaz():
             except ValueError:
                 messagebox.showerror("Cantidad", "Escriba un entero positivo.")
                 return
-            if cantidad > fila[5]:
-                messagebox.showerror("Stock", f"Solo hay {fila[5]} unidades disponibles.")
-                return
             existente = next((parte for parte in partes if parte[0] == fila[0]), None)
+            cantidad_total = cantidad + existente[1] if existente else cantidad
+            if cantidad_total > fila[5]:
+                messagebox.showerror(
+                    "Stock",
+                    f"Solo hay {fila[5]} unidades disponibles y ya agregaste "
+                    f"{existente[1] if existente else 0}.",
+                )
+                return
             if existente:
-                existente[1] += cantidad
+                existente[1] = cantidad_total
             else:
                 partes.append([fila[0], cantidad, fila[1], fila[2], fila[4]])
-            for item in tabla_partes.get_children():
-                tabla_partes.delete(item)
-            for identificador, unidades, codigo, nombre, precio in partes:
-                tabla_partes.insert("", "end", iid=str(identificador),
-                                    values=(codigo, nombre, unidades, f"${precio:,.0f}"))
+            historial_agregados.append((fila[0], cantidad))
+            mostrar_partes()
 
         def quitar_parte():
             seleccion = tabla_partes.selection()
@@ -399,12 +429,32 @@ def iniciar_interfaz():
                 return
             identificador = int(seleccion[0])
             partes[:] = [parte for parte in partes if parte[0] != identificador]
+            historial_agregados[:] = [
+                agregado for agregado in historial_agregados if agregado[0] != identificador
+            ]
             tabla_partes.delete(seleccion[0])
+
+        def deshacer_ultimo_agregado():
+            if not historial_agregados:
+                messagebox.showinfo("Deshacer", "No hay repuestos agregados para deshacer.")
+                return
+            identificador, cantidad = historial_agregados.pop()
+            for parte in partes:
+                if parte[0] == identificador:
+                    parte[1] -= cantidad
+                    if parte[1] <= 0:
+                        partes.remove(parte)
+                    break
+            mostrar_partes()
 
         fila_botones = ttk.Frame(marco)
         fila_botones.grid(row=9, column=0, columnspan=3, sticky="w")
-        ttk.Button(fila_botones, text="Agregar repuesto", command=agregar_parte).pack(side="left", padx=3)
-        ttk.Button(fila_botones, text="Quitar seleccionado", command=quitar_parte).pack(side="left", padx=3)
+        ttk.Button(fila_botones, text="Agregar repuesto", command=agregar_parte).pack(
+            side="left", padx=3)
+        ttk.Button(fila_botones, text="Quitar seleccionado", command=quitar_parte).pack(
+            side="left", padx=3)
+        ttk.Button(fila_botones, text="Deshacer último", command=deshacer_ultimo_agregado).pack(
+            side="left", padx=3)
 
         ttk.Label(marco, text="Servicios y mano de obra:").grid(
             row=10, column=0, columnspan=3, sticky="w", pady=(7, 2)
@@ -421,6 +471,7 @@ def iniciar_interfaz():
                     conexion, cliente.get(), telefono.get(), vehiculo.get(), placa.get(),
                     descripcion.get("1.0", "end").strip(),
                     [(parte[0], parte[1]) for parte in partes], servicios_ids,
+                    cola=cola_ordenes,
                 )
             except ValueError as error:
                 messagebox.showerror("Orden", str(error))
@@ -430,6 +481,7 @@ def iniciar_interfaz():
                 (orden_id,),
             ).fetchone()[0]
             recargar_productos()
+            actualizar_siguiente_orden()
             messagebox.showinfo(
                 "Orden creada",
                 f"Orden #{orden_id}, total ${total:,.0f}. "
@@ -514,10 +566,11 @@ def iniciar_interfaz():
                 messagebox.showwarning("Orden", "Seleccione una orden.")
                 return
             try:
-                cerrar_orden(conexion, int(seleccion[0]))
+                cerrar_orden(conexion, int(seleccion[0]), cola_ordenes)
             except ValueError as error:
                 messagebox.showerror("Orden", str(error))
                 return
+            actualizar_siguiente_orden()
             recargar_ordenes()
 
         def cancelar_orden_ui():
@@ -530,10 +583,11 @@ def iniciar_interfaz():
             ):
                 return
             try:
-                cancelar_orden(conexion, int(seleccion[0]))
+                cancelar_orden(conexion, int(seleccion[0]), cola_ordenes)
             except ValueError as error:
                 messagebox.showerror("Orden", str(error))
                 return
+            actualizar_siguiente_orden()
             recargar_ordenes()
             recargar_productos()
 
@@ -585,6 +639,7 @@ def iniciar_interfaz():
 
     ventana.protocol("WM_DELETE_WINDOW", cerrar_ventana)
     mostrar_filas()
+    actualizar_siguiente_orden()
     ventana.mainloop()
 
 

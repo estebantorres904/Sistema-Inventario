@@ -1,3 +1,5 @@
+from collections import deque
+
 from app.database import transaccion_segura
 
 
@@ -17,6 +19,22 @@ def guardar_servicio(conexion, nombre, descripcion, precio):
     return identificador
 
 
+def crear_cola_ordenes_abiertas(conexion):
+    filas = conexion.execute(
+        """SELECT id FROM ordenes
+        WHERE estado = 'Abierta' ORDER BY fecha, id"""
+    ).fetchall()
+    return deque(fila[0] for fila in filas)
+
+
+def quitar_orden_de_cola(cola, orden_id):
+    if cola is not None:
+        try:
+            cola.remove(orden_id)
+        except ValueError:
+            pass
+
+
 def contar_ordenes(conexion):
     return conexion.execute("SELECT COUNT(*) FROM ordenes").fetchone()[0]
 
@@ -34,7 +52,7 @@ def leer_ordenes(conexion, limite=50, desplazamiento=0):
 
 
 def crear_orden(conexion, cliente, telefono, vehiculo, placa, descripcion,
-                repuestos, servicios):
+                repuestos, servicios, cola=None):
     if not cliente.strip() or not vehiculo.strip() or not placa.strip() or not descripcion.strip():
         raise ValueError("Complete cliente, vehículo, placa y descripción.")
     if not repuestos and not servicios:
@@ -85,10 +103,12 @@ def crear_orden(conexion, cliente, telefono, vehiculo, placa, descripcion,
                 VALUES (?, 'Servicio', ?, ?, 1, ?)""",
                 (orden_id, identificador, nombre, precio),
             )
+    if cola is not None:
+        cola.append(orden_id)
     return orden_id
 
 
-def cerrar_orden(conexion, orden_id):
+def cerrar_orden(conexion, orden_id, cola=None):
     with transaccion_segura(conexion):
         cursor = conexion.execute(
             "UPDATE ordenes SET estado = 'Cerrada' WHERE id = ? AND estado = 'Abierta'",
@@ -96,9 +116,10 @@ def cerrar_orden(conexion, orden_id):
         )
         if cursor.rowcount == 0:
             raise ValueError("No se encontró una orden abierta con ese número.")
+    quitar_orden_de_cola(cola, orden_id)
 
 
-def cancelar_orden(conexion, orden_id):
+def cancelar_orden(conexion, orden_id, cola=None):
     with transaccion_segura(conexion):
         orden = conexion.execute(
             "SELECT estado FROM ordenes WHERE id = ?", (orden_id,)
@@ -118,6 +139,7 @@ def cancelar_orden(conexion, orden_id):
         conexion.execute(
             "UPDATE ordenes SET estado = 'Cancelada' WHERE id = ?", (orden_id,)
         )
+    quitar_orden_de_cola(cola, orden_id)
 
 
 def detalle_de_orden(conexion, orden_id):

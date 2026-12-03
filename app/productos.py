@@ -1,18 +1,39 @@
+import math
+
 from app.database import transaccion_segura
 
 
 TAMANO_PAGINA = 50
 
 
+def _escapar_comodines(texto):
+    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _validar_precio_stock(precio, stock):
+    try:
+        precio = float(precio)
+    except (TypeError, ValueError):
+        raise ValueError("El precio debe ser un número válido.") from None
+    if not math.isfinite(precio) or precio < 0:
+        raise ValueError("El precio no puede ser negativo ni infinito.")
+
+    if not isinstance(stock, int) or isinstance(stock, bool):
+        raise ValueError("El stock debe ser un número entero no negativo.")
+    if stock < 0:
+        raise ValueError("El stock no puede ser negativo.")
+    return precio, stock
+
+
 def contar_productos(conexion, busqueda=""):
     busqueda = busqueda.strip()
     if not busqueda:
         return conexion.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
-    patron = busqueda + "%"
+    patron = _escapar_comodines(busqueda) + "%"
     return conexion.execute(
         """SELECT COUNT(*) FROM productos
-        WHERE nombre LIKE ? COLLATE NOCASE OR codigo = ? COLLATE NOCASE
-        OR compatibilidad LIKE ? COLLATE NOCASE""",
+        WHERE nombre LIKE ? ESCAPE '\\' COLLATE NOCASE OR codigo = ? COLLATE NOCASE
+        OR compatibilidad LIKE ? ESCAPE '\\' COLLATE NOCASE""",
         (patron, busqueda, patron),
     ).fetchone()[0]
 
@@ -21,12 +42,12 @@ def leer_pagina_repuestos(conexion, limite=TAMANO_PAGINA, desplazamiento=0,
                           busqueda=""):
     busqueda = busqueda.strip()
     if busqueda:
-        patron = busqueda + "%"
+        patron = _escapar_comodines(busqueda) + "%"
         return conexion.execute(
             """SELECT id, codigo, nombre, compatibilidad, precio, stock
             FROM productos
-            WHERE nombre LIKE ? COLLATE NOCASE OR codigo = ? COLLATE NOCASE
-            OR compatibilidad LIKE ? COLLATE NOCASE
+            WHERE nombre LIKE ? ESCAPE '\\' COLLATE NOCASE OR codigo = ? COLLATE NOCASE
+            OR compatibilidad LIKE ? ESCAPE '\\' COLLATE NOCASE
             ORDER BY id LIMIT ? OFFSET ?""",
             (patron, busqueda, patron, limite, desplazamiento),
         ).fetchall()
@@ -74,10 +95,14 @@ def guardar_productos(conexion, nombres, precios, stocks, codigos=None, compatib
         codigos = [""] * len(nombres)
     if compatibilidades is None:
         compatibilidades = [""] * len(nombres)
-    datos = [
-        (nombres[i], precios[i], stocks[i], codigos[i], compatibilidades[i])
-        for i in range(len(nombres))
-    ]
+    if not (len(nombres) == len(precios) == len(stocks) == len(codigos) == len(compatibilidades)):
+        raise ValueError("Cada repuesto debe tener nombre, precio, stock y código.")
+    datos = []
+    for posicion in range(len(nombres)):
+        precio, stock = _validar_precio_stock(precios[posicion], stocks[posicion])
+        datos.append(
+            (nombres[posicion], precio, stock, codigos[posicion], compatibilidades[posicion])
+        )
     with transaccion_segura(conexion):
         conexion.executemany(
             """INSERT INTO productos
@@ -87,6 +112,7 @@ def guardar_productos(conexion, nombres, precios, stocks, codigos=None, compatib
 
 
 def actualizar_producto(conexion, identificador, nombre, precio, stock, codigo="", compatibilidad=""):
+    precio, stock = _validar_precio_stock(precio, stock)
     with transaccion_segura(conexion):
         cursor = conexion.execute(
             """UPDATE productos SET nombre = ?, precio = ?, stock = ?, codigo = ?,

@@ -9,26 +9,24 @@ def normalizar_nombre(nombre):
     return nombre.casefold().strip()
 
 
-# Guarda en el diccionario las posiciones de cada nombre.
-def crear_indice(nombres):
+# Crea una tabla hash que relaciona cada código con su repuesto.
+def crear_indice(repuestos):
     indice = {}
-    for posicion in range(len(nombres)):
-        clave = normalizar_nombre(nombres[posicion])
-        if clave not in indice:
-            indice[clave] = []
-        indice[clave].append(posicion)
+    for repuesto in repuestos:
+        codigo = normalizar_nombre(repuesto[1])
+        if codigo:
+            indice[codigo] = repuesto
     return indice
 
 
-# Busca el nombre en el diccionario.
-def buscar_producto(indice, nombre):
-    return indice.get(normalizar_nombre(nombre), [])
+# Obtiene un repuesto guardado en el diccionario.
+def buscar_producto(indice, codigo):
+    return indice.get(normalizar_nombre(codigo))
 
 
-def buscar_codigo(codigos, codigo):
-    clave = codigo.strip().casefold()
-    return [posicion for posicion in range(len(codigos))
-            if codigos[posicion].strip().casefold() == clave and clave != ""]
+# Busca un repuesto por código en tiempo promedio constante.
+def buscar_codigo(indice, codigo):
+    return buscar_producto(indice, codigo)
 
 
 def buscar_stock_critico(stocks, total_productos):
@@ -85,14 +83,19 @@ def generar_productos(productos_a_generar, productos_registrados, semilla=42):
     ]
     generador = random.Random(semilla)
     nombres, precios, stocks, codigos, compatibilidades = [], [], [], [], []
+    criticos = round(productos_a_generar * 0.10)
+    normales = round(productos_a_generar * 0.70)
+    niveles_stock = (["critico"] * criticos + ["normal"] * normales
+                     + ["alto"] * (productos_a_generar - criticos - normales))
+    generador.shuffle(niveles_stock)
     for numero in range(1, productos_a_generar + 1):
         nombre_base, precio_base, compatibilidad = generador.choice(repuestos_base)
         nombre = f"{nombre_base} {productos_registrados + numero}"
         precio = int(round(precio_base * generador.uniform(0.85, 1.15), -2))
-        probabilidad = generador.random()
-        if probabilidad < 0.10:
+        nivel = niveles_stock[numero - 1]
+        if nivel == "critico":
             stock = generador.randint(0, 4)
-        elif probabilidad < 0.80:
+        elif nivel == "normal":
             stock = generador.randint(5, 25)
         else:
             stock = generador.randint(26, 60)

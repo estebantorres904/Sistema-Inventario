@@ -54,7 +54,7 @@ def conectar_base_datos():
             vehiculo TEXT NOT NULL,
             placa TEXT NOT NULL,
             descripcion TEXT NOT NULL,
-            estado TEXT NOT NULL DEFAULT 'Abierta',
+            estado TEXT NOT NULL DEFAULT 'Abierta' CHECK (estado IN ('Abierta', 'Cerrada', 'Cancelada')),
             fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS detalle_orden (
@@ -65,7 +65,12 @@ def conectar_base_datos():
             servicio_id INTEGER REFERENCES servicios(id) ON DELETE RESTRICT,
             descripcion TEXT NOT NULL,
             cantidad INTEGER NOT NULL CHECK (cantidad > 0),
-            precio_unitario REAL NOT NULL CHECK (precio_unitario >= 0)
+            precio_unitario REAL NOT NULL CHECK (precio_unitario >= 0),
+            CHECK (
+                (tipo = 'Repuesto' AND producto_id IS NOT NULL AND servicio_id IS NULL)
+                OR
+                (tipo = 'Servicio' AND servicio_id IS NOT NULL AND producto_id IS NULL)
+            )
         );
         CREATE UNIQUE INDEX IF NOT EXISTS idx_productos_codigo
             ON productos(codigo) WHERE codigo <> '';
