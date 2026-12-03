@@ -202,6 +202,7 @@ def iniciar_interfaz():
         precios = [fila[1] for fila in filas]
         stocks = [fila[2] for fila in filas]
         valor = calcular_valor_total(precios, stocks, len(filas))
+        # Con muchos registros convendría calcular el total con SUM en SQL.
         messagebox.showinfo(
             "Inventario",
             f"Repuestos registrados: {len(filas)}\nValor total: ${valor:,.0f}",
@@ -396,7 +397,11 @@ def iniciar_interfaz():
                 )
 
         def agregar_parte():
+            nonlocal indice_codigos
             fila = buscar_codigo(indice_codigos, codigo_repuesto.get())
+            if fila is None:
+                indice_codigos = crear_indice(leer_repuestos(conexion))
+                fila = buscar_codigo(indice_codigos, codigo_repuesto.get())
             if fila is None:
                 messagebox.showerror("Repuesto", "No se encontró ese código.")
                 return

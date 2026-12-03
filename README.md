@@ -56,16 +56,18 @@ El generador usa semilla 42 y crea cantidades reproducibles. Para 1000 repuestos
 ## Estructuras y rendimiento
 
 - Los reportes y las gráficas usan listas paralelas de nombres, precios y stock. Se recorren en O(n), con posiciones alineadas; es una forma sencilla de pasar los datos a la gráfica.
-- En una orden, un diccionario suma las cantidades repetidas por ID: consulta y suma promedio O(1), y el recorrido total es O(n) por líneas recibidas. Evita buscar cada repetición dentro de otra lista.
-- Para agregar repuestos a una orden, se arma un diccionario código→repuesto. Construirlo cuesta O(n) y buscar cada código cuesta O(1) promedio; una búsqueda secuencial en lista costaría O(n).
-- SQLite conserva los datos aunque se cierre el programa y permite consultas sin cargar todo en memoria. Sus índices B-tree ayudan con búsquedas por código, nombre, compatibilidad, stock, placa y orden; las búsquedas indexadas suelen costar O(log n), además del costo de leer resultados.
+- En una orden, un diccionario suma las cantidades repetidas por ID: consulta y suma promedio O(1), y el recorrido total es O(n) por líneas recibidas.
+- Para agregar repuestos, se construye un diccionario código→repuesto al abrir la ventana. Construirlo cuesta O(n) y buscar un código cuesta O(1) promedio. Si no aparece, se vuelve a cargar desde SQLite para recoger repuestos agregados mientras la ventana estaba abierta.
+- SQLite conserva los datos aunque se cierre el programa. Las consultas SQL por código exacto pueden usar `idx_productos_codigo_busqueda` (plan `SEARCH`, O(log n)). Al armar la orden, el formulario usa el diccionario en memoria; al refrescarlo carga los repuestos desde SQLite.
+- La búsqueda principal combina nombre, código y compatibilidad con `OR`; el plan actual muestra `SCAN productos`, por lo que recorre la tabla en O(n). Los prefijos de nombre o compatibilidad por separado recorren sus índices (SCAN), no hacen una búsqueda binaria. Es suficiente para miles de repuestos; si el taller crece, se puede separar la consulta por campos o usar una estrategia de búsqueda distinta.
+- El índice de stock sí se usa para filtrar repuestos críticos; el índice de fecha ayuda a reconstruir la cola FIFO y el de detalle ayuda a consultar líneas de órdenes. Los índices de nombre y compatibilidad se recorren completos en estas búsquedas. Los índices de placa y cliente no se usan en las consultas actuales, así que no se cuentan como una mejora actual.
 - Las tablas de la interfaz muestran 50 filas con `LIMIT` y `OFFSET`, así que se dibujan O(50) filas por página. En páginas muy lejanas el desplazamiento puede tardar más; paginación por cursor sería una mejora futura si el taller crece mucho.
 - La cola FIFO de órdenes abiertas es un `deque`: agregar al final y consultar/sacar la primera cuesta O(1); quitar una orden elegida por ID cuesta O(n). Se reconstruye desde SQLite al iniciar.
 - La pila de deshacer usa una lista: agregar y quitar la última operación cuesta O(1). Solo permite deshacer el último repuesto agregado al formulario de orden actual.
 
 ## Base de datos y crecimiento
 
-Las tablas nuevas declaran restricciones `CHECK` para estados de orden y referencias entre el tipo de detalle y su repuesto o servicio. SQLite no agrega esos `CHECK` a tablas que ya existían: `CREATE TABLE IF NOT EXISTS` conserva su definición anterior. Para aplicarlos a una base antigua, primero haga una copia de seguridad y migre/reconstruya las tablas validando los datos; como alternativa para una instalación nueva, cierre el programa y renombre la base local para que se cree otra vacía. Renombrarla conserva la copia antigua, pero los registros de esa copia no aparecerán en la base nueva.
+Las tablas nuevas declaran restricciones `CHECK` para estados de orden y referencias entre el tipo de detalle y su repuesto o servicio. La `inventario.db` existente puede haberse creado antes de esas restricciones; SQLite no agrega los `CHECK` a tablas ya creadas. Para verlos activos en la demostración, cierre la aplicación, renombre `inventario.db` a `inventario_viejo.db`, abra la aplicación para que cree una base nueva y genere los repuestos con el botón o con el script. La base vieja queda como respaldo y sus datos no aparecerán en la nueva.
 
 La aplicación está pensada para un taller pequeño y una sola instancia escribiendo a la vez. SQLite admite un escritor a la vez; si varias personas necesitan registrar órdenes desde equipos distintos, conviene pasar a un servidor de base de datos. También serían mejoras futuras cuentas y permisos, copias de seguridad automáticas y guardar el dinero como enteros en centavos en vez de `REAL`.
 
@@ -78,8 +80,9 @@ La base `inventario.db` es local y está excluida de Git; no se comparte al subi
 3. **¿Qué hace la cola?** Mantiene el orden FIFO de las órdenes abiertas para indicar cuál atender primero.
 4. **¿Qué pasa al cancelar?** Solo se cancela una orden abierta; la transacción devuelve los repuestos y marca la orden como cancelada.
 5. **¿Qué pasa si falla una operación de base de datos?** Se revierte la transacción para no dejar cambios parciales ni una transacción abierta.
-6. **¿Para qué sirven los índices?** Aceleran consultas comunes, a cambio de ocupar espacio y actualizarse al cambiar datos.
-7. **¿Por qué hay páginas de 50 filas?** Mantiene la interfaz manejable sin dibujar todo el inventario al mismo tiempo.
-8. **¿Qué significa compatibilidad?** Es una nota de texto para orientar qué vehículos pueden usar el repuesto; no es un catálogo automático de vehículos.
-9. **¿Qué hacen los datos sintéticos?** Crean repuestos ficticios repetibles con semilla 42 y proporciones definidas de stock.
-10. **¿Qué limita el sistema actualmente?** Es para un taller pequeño en un computador; no ofrece usuarios, facturación ni escritura multiusuario en red.
+6. **¿Para qué sirven los índices aquí?** El código exacto y el stock crítico sí usan índices; la búsqueda combinada por nombre, código y compatibilidad recorre la tabla. Los índices de placa y cliente no se usan actualmente.
+7. **¿Por qué un diccionario si SQLite ya busca por código con índice?** SQLite también busca en O(log n), pero el diccionario evita una consulta por cada repuesto agregado a la orden y permite aplicar una tabla hash. Cuesta O(n) construirlo cada vez que se abre la ventana de nueva orden.
+8. **¿Por qué hay páginas de 50 filas?** Mantiene la interfaz manejable sin dibujar todo el inventario al mismo tiempo.
+9. **¿Qué significa compatibilidad?** Es una nota de texto para orientar qué vehículos pueden usar el repuesto; no es un catálogo automático de vehículos.
+10. **¿Qué hacen los datos sintéticos?** Crean repuestos ficticios repetibles con semilla 42 y proporciones definidas de stock.
+11. **¿Qué limita el sistema actualmente?** Es para un taller pequeño en un computador; no ofrece usuarios, facturación ni escritura multiusuario en red.
