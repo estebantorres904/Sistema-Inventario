@@ -2,14 +2,14 @@ import random
 import unicodedata
 
 
-# quita tildes y pasa el texto a minusculas para comparar nombres
+# Quita las tildes y convierte el nombre a minúsculas para buscarlo.
 def normalizar_nombre(nombre):
     nombre = unicodedata.normalize("NFKD", nombre)
     nombre = "".join(letra for letra in nombre if not unicodedata.combining(letra))
     return nombre.casefold().strip()
 
 
-# arma un diccionario con la posicion de cada producto
+# Guarda en el diccionario las posiciones de cada nombre.
 def crear_indice(nombres):
     indice = {}
     for posicion in range(len(nombres)):
@@ -20,7 +20,7 @@ def crear_indice(nombres):
     return indice
 
 
-# consulta el diccionario en vez de revisar todos los nombres
+# Busca el nombre en el diccionario.
 def buscar_producto(indice, nombre):
     return indice.get(normalizar_nombre(nombre), [])
 
@@ -46,7 +46,7 @@ def calcular_valor_total(precios, stocks, total_productos):
     return valor_inventario
 
 
-# devuelve los productos mas costosos sin repetir el primer nombre (tipo)
+# Devuelve los repuestos más costosos de cada tipo.
 def buscar_top_caros(nombres, precios, total_productos, cantidad):
     posiciones_top = []
     tipos_usados = []
@@ -64,7 +64,7 @@ def buscar_top_caros(nombres, precios, total_productos, cantidad):
     return posiciones_top
 
 
-# crea una cantidad de datos de prueba usando siempre la misma semilla
+# Genera repuestos de prueba usando siempre la misma semilla.
 def generar_productos(productos_a_generar, productos_registrados, semilla=42):
     repuestos_base = [
         ("Filtro de aceite", 28000, "Toyota, Renault, Mazda"),

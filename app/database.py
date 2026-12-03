@@ -9,7 +9,7 @@ RUTA_BASE_DATOS = Path(__file__).resolve().parents[1] / "inventario.db"
 @contextmanager
 def transaccion_segura(conexion):
     try:
-        # Las operaciones de esta app son independientes; limpia una transaccion vieja.
+        # Si quedó una transacción abierta, se revierte antes de iniciar otra.
         if conexion.in_transaction:
             conexion.rollback()
         conexion.execute("BEGIN")
