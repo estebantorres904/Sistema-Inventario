@@ -1,8 +1,24 @@
+from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 
 
 RUTA_BASE_DATOS = Path(__file__).resolve().parents[1] / "inventario.db"
+
+
+@contextmanager
+def transaccion_segura(conexion):
+    try:
+        # Las operaciones de esta app son independientes; limpia una transaccion vieja.
+        if conexion.in_transaction:
+            conexion.rollback()
+        conexion.execute("BEGIN")
+        yield
+        conexion.commit()
+    except Exception:
+        if conexion.in_transaction:
+            conexion.rollback()
+        raise
 
 
 def conectar_base_datos():

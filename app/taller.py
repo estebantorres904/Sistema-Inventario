@@ -1,3 +1,6 @@
+from app.database import transaccion_segura
+
+
 def leer_servicios(conexion):
     return conexion.execute(
         "SELECT id, nombre, descripcion, precio FROM servicios ORDER BY nombre"
@@ -5,12 +8,13 @@ def leer_servicios(conexion):
 
 
 def guardar_servicio(conexion, nombre, descripcion, precio):
-    cursor = conexion.execute(
-        "INSERT INTO servicios (nombre, descripcion, precio) VALUES (?, ?, ?)",
-        (nombre.strip(), descripcion.strip(), precio),
-    )
-    conexion.commit()
-    return cursor.lastrowid
+    with transaccion_segura(conexion):
+        cursor = conexion.execute(
+            "INSERT INTO servicios (nombre, descripcion, precio) VALUES (?, ?, ?)",
+            (nombre.strip(), descripcion.strip(), precio),
+        )
+        identificador = cursor.lastrowid
+    return identificador
 
 
 def contar_ordenes(conexion):
@@ -36,8 +40,7 @@ def crear_orden(conexion, cliente, telefono, vehiculo, placa, descripcion,
     if not repuestos and not servicios:
         raise ValueError("Agregue al menos un repuesto o servicio.")
 
-    conexion.execute("BEGIN")
-    try:
+    with transaccion_segura(conexion):
         cursor = conexion.execute(
             """INSERT INTO ordenes (cliente, telefono, vehiculo, placa, descripcion)
             VALUES (?, ?, ?, ?, ?)""",
@@ -82,26 +85,21 @@ def crear_orden(conexion, cliente, telefono, vehiculo, placa, descripcion,
                 VALUES (?, 'Servicio', ?, ?, 1, ?)""",
                 (orden_id, identificador, nombre, precio),
             )
-        conexion.commit()
-        return orden_id
-    except Exception:
-        conexion.rollback()
-        raise
+    return orden_id
 
 
 def cerrar_orden(conexion, orden_id):
-    cursor = conexion.execute(
-        "UPDATE ordenes SET estado = 'Cerrada' WHERE id = ? AND estado = 'Abierta'",
-        (orden_id,),
-    )
-    conexion.commit()
-    if cursor.rowcount == 0:
-        raise ValueError("No se encontró una orden abierta con ese número.")
+    with transaccion_segura(conexion):
+        cursor = conexion.execute(
+            "UPDATE ordenes SET estado = 'Cerrada' WHERE id = ? AND estado = 'Abierta'",
+            (orden_id,),
+        )
+        if cursor.rowcount == 0:
+            raise ValueError("No se encontró una orden abierta con ese número.")
 
 
 def cancelar_orden(conexion, orden_id):
-    conexion.execute("BEGIN")
-    try:
+    with transaccion_segura(conexion):
         orden = conexion.execute(
             "SELECT estado FROM ordenes WHERE id = ?", (orden_id,)
         ).fetchone()
@@ -120,10 +118,6 @@ def cancelar_orden(conexion, orden_id):
         conexion.execute(
             "UPDATE ordenes SET estado = 'Cancelada' WHERE id = ?", (orden_id,)
         )
-        conexion.commit()
-    except Exception:
-        conexion.rollback()
-        raise
 
 
 def detalle_de_orden(conexion, orden_id):

@@ -1,3 +1,6 @@
+from app.database import transaccion_segura
+
+
 TAMANO_PAGINA = 50
 
 
@@ -75,27 +78,30 @@ def guardar_productos(conexion, nombres, precios, stocks, codigos=None, compatib
         (nombres[i], precios[i], stocks[i], codigos[i], compatibilidades[i])
         for i in range(len(nombres))
     ]
-    conexion.executemany(
-        "INSERT INTO productos (nombre, precio, stock, codigo, compatibilidad) VALUES (?, ?, ?, ?, ?)",
-        datos,
-    )
-    conexion.commit()
+    with transaccion_segura(conexion):
+        conexion.executemany(
+            """INSERT INTO productos
+            (nombre, precio, stock, codigo, compatibilidad) VALUES (?, ?, ?, ?, ?)""",
+            datos,
+        )
 
 
 def actualizar_producto(conexion, identificador, nombre, precio, stock, codigo="", compatibilidad=""):
-    cursor = conexion.execute(
-        """UPDATE productos SET nombre = ?, precio = ?, stock = ?, codigo = ?,
-        compatibilidad = ? WHERE id = ?""",
-        (nombre, precio, stock, codigo, compatibilidad, identificador),
-    )
-    conexion.commit()
-    return cursor.rowcount > 0
+    with transaccion_segura(conexion):
+        cursor = conexion.execute(
+            """UPDATE productos SET nombre = ?, precio = ?, stock = ?, codigo = ?,
+            compatibilidad = ? WHERE id = ?""",
+            (nombre, precio, stock, codigo, compatibilidad, identificador),
+        )
+        actualizado = cursor.rowcount > 0
+    return actualizado
 
 
 def eliminar_producto(conexion, identificador):
-    cursor = conexion.execute("DELETE FROM productos WHERE id = ?", (identificador,))
-    conexion.commit()
-    return cursor.rowcount > 0
+    with transaccion_segura(conexion):
+        cursor = conexion.execute("DELETE FROM productos WHERE id = ?", (identificador,))
+        eliminado = cursor.rowcount > 0
+    return eliminado
 
 
 def resumen_inventario(conexion):
